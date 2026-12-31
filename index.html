@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>30秒ダンジョン（仮）</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-2: #181f2e;
+      --card: #151b27;
+      --border: #283246;
+      --text: #eef2f8;
+      --muted: #8e9bb3;
+      --gold: #f0b24a;
+      --gold-bg: rgba(240, 178, 74, 0.14);
+      --pink: #f45f82;
+      --blue: #4bb6f8;
+      --green: #4fd198;
+      --red: #f26868;
+      --badge-upgrade: rgba(240, 148, 74, 0.16);
+      --badge-upgrade-tx: #f4a460;
+      --badge-combat: rgba(242, 104, 104, 0.16);
+      --badge-combat-tx: #f57a7a;
+      --badge-heal: rgba(79, 209, 152, 0.16);
+      --badge-heal-tx: #5ee0a6;
+      --badge-event: rgba(75, 182, 248, 0.16);
+      --badge-event-tx: #66c2ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(240, 178, 74, 0.08), transparent 40%),
+        radial-gradient(circle at 80% 100%, rgba(244, 95, 130, 0.06), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 28px 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 上部：進行＆スコア */
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .floor-pill {
+      background: var(--gold-bg);
+      border: 1px solid rgba(240, 178, 74, 0.45);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 0.98rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .kills-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .score-box { text-align: right; }
+    .score-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .score-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--green);
+      line-height: 1.1;
+    }
+    .score-val span {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-left: 2px;
+    }
+
+    .progress-wrap {
+      position: relative;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      padding-top: 8px;
+    }
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      background: #222a3a;
+      border-radius: 999px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), #f78c5c);
+      transition: width 0.25s ease;
+    }
+    .marker {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+    .marker-label {
+      position: absolute;
+      top: -18px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .marker-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--panel);
+    }
+    .marker.mid .marker-label { color: #f59a4a; }
+    .marker.mid .marker-dot { background: #f59a4a; }
+    .marker.last .marker-label { color: var(--red); }
+    .marker.last .marker-dot { background: var(--red); }
+
+    /* 中央：1行メッセージ */
+    .message-box {
+      text-align: center;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text);
+      padding: 13px 18px;
+      border-radius: 14px;
+    }
+
+    /* カード */
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px 18px;
+      min-height: 178px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--gold);
+      background: #1a2232;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--badge-event);
+      color: var(--badge-event-tx);
+    }
+    .badge.upgrade { background: var(--badge-upgrade); color: var(--badge-upgrade-tx); }
+    .badge.combat, .badge.trap, .badge.risk { background: var(--badge-combat); color: var(--badge-combat-tx); }
+    .badge.heal, .badge.bonus { background: var(--badge-heal); color: var(--badge-heal-tx); }
+    .card-icon {
+      font-size: 2.1rem;
+      line-height: 1;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+    }
+    .card-title {
+      font-size: 1.38rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .card-desc {
+      font-size: 0.92rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      gap: 8px;
+    }
+    .preview {
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .preview.ok { color: var(--green); }
+    .preview.bad { color: var(--red); }
+    .pick-cta {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    /* リロール */
+    .reroll-wrap {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .reroll-btn {
+      background: #142230;
+      border: 1px solid rgba(75, 182, 248, 0.45);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 10px 22px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .reroll-btn:hover:not(:disabled) {
+      background: #1b2f42;
+      border-color: var(--blue);
+    }
+    .reroll-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* 下部：HPバー＆ステータス */
+    .hp-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .hp-track {
+      width: 100%;
+      height: 11px;
+      background: #232a38;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #e84e77, #f47a96);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bottom-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat-tile {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stat-tile .k {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .stat-tile .v {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .stat-tile.atk .v { color: var(--gold); }
+    .stat-tile.def .v { color: var(--blue); }
+    .stat-tile.build .v { color: var(--gold); font-size: 0.96rem; }
+
+    /* タイトル・リザルト */
+    .hero { text-align: center; padding: 28px 24px; }
+    .hero h1 { margin: 0 0 8px; font-size: 1.9rem; }
+    .hero .sub { color: var(--muted); font-size: 0.95rem; margin: 0 0 22px; }
+    .builds {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+    .build-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 18px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .build-btn:hover { transform: translateY(-2px); }
+    .build-btn.active {
+      border-color: var(--gold);
+      background: #1a2130;
+      box-shadow: 0 0 0 2px rgba(240, 178, 74, 0.22);
+    }
+    .build-btn strong { display: block; font-size: 1.04rem; margin-bottom: 6px; }
+    .build-btn span { font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #f5be5d, #df9c38);
+      color: #16181f;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 30px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .ghost-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 10px 20px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    .log {
+      background: #0f131c;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.84rem;
+      color: var(--muted);
+      text-align: left;
+      margin-top: 16px;
+    }
+    .log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .log div:last-child { border-bottom: none; }
+
+    .flash { animation: flash 0.28s ease; }
+    @keyframes flash {
+      0% { filter: drop-shadow(0 0 18px rgba(242, 104, 104, 0.45)); }
+      100% { filter: none; }
+    }
+
+    @media (max-width: 640px) {
+      .choices, .builds, .bottom-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app"></div>
+  <script>
+    const POOL_LABELS = {
+      upgrade: "強化",
+      heal: "回復",
+      event: "イベント",
+      combat: "戦闘",
+      risk: "リスク",
+      trap: "罠",
+      bonus: "ボーナス"
+    };
+
+    const CARDS = [
+      { id: "iron_sword", name: "鉄の剣", icon: "⚔️", pool: "upgrade", weight: 12, minFloor: 1, maxFloor: 15, atk: 2, def: 0, hp: 0, score: 0, desc: "ATK +2（スコアなし）" },
+      { id: "leather_shield", name: "革の盾", icon: "🛡️", pool: "upgrade", weight: 10, minFloor: 1, maxFloor: 15, atk: 0, def: 1, hp: 0, score: 0, desc: "DEF +1（スコアなし）" },
+      { id: "herb", name: "薬草", icon: "🌿", pool: "heal", weight: 12, minFloor: 1, maxFloor: 15, atk: 0, def: 0, hp: 6, score: 0, desc: "HP +6（上限まで）" },
+      { id: "vampire_fang", name: "吸血の牙", icon: "🧛", pool: "event", weight: 8, minFloor: 2, maxFloor: 15, atk: 1, def: 0, hp: 3, score: 0, desc: "ATK +1 / HP +3" },
+      { id: "goblin", name: "ゴブリン", icon: "👺", pool: "combat", weight: 14, minFloor: 1, maxFloor: 10, enemyHp: 6, enemyAtk: 3, score: 50, desc: "敵HP 6 / ATK 3（撃破 +50pt & ATK+1）" },
+      { id: "skeleton", name: "スケルトン", icon: "💀", pool: "combat", weight: 12, minFloor: 5, maxFloor: 15, enemyHp: 10, enemyAtk: 5, score: 100, desc: "敵HP 10 / ATK 5（撃破 +100pt & ATK+1）" },
+      { id: "cursed_chest", name: "呪いの宝箱", icon: "🧰", pool: "risk", weight: 7, minFloor: 2, maxFloor: 15, atk: 4, def: 0, hp: -4, score: 0, desc: "ATK +4 / HP -4" },
+      { id: "blacksmith", name: "鍛冶屋", icon: "⚒️", pool: "event", weight: 9, minFloor: 1, maxFloor: 15, atk: 1, def: 1, hp: 0, score: 0, desc: "ATK +1 / DEF +1" },
+      { id: "spike_trap", name: "罠の床", icon: "🪤", pool: "trap", weight: 10, minFloor: 1, maxFloor: 15, hp: -5, score: 0, desc: "HP -5" },
+      { id: "treasury", name: "宝物庫", icon: "💎", pool: "bonus", weight: 8, minFloor: 3, maxFloor: 15, hp: 2, score: 0, desc: "HP +2（戦果は戦闘で稼ぐ）" }
+    ];
+
+    const BOSSES = {
+      8: { id: "orc_captain", name: "オークキャプテン", icon: "👹", enemyHp: 16, enemyAtk: 5, score: 180, bonusHp: 4 },
+      15: { id: "dragon", name: "ドラゴン", icon: "🐉", enemyHp: 24, enemyAtk: 7, score: 300, bonusHp: 0 }
+    };
+
+    const STORAGE_KEY = "dungeon_30s_highscore_v1";
+    let selectedBuild = "vampire";
+    let state = null;
+
+    function buildLabel(b) {
+      return b === "counter" ? "鉄壁の反撃" : "戦士の渇望";
+    }
+
+    function weightedPick(list) {
+      const total = list.reduce((s, c) => s + c.weight, 0);
+      let r = Math.random() * total;
+      for (const c of list) {
+        r -= c.weight;
+        if (r <= 0) return c;
+      }
+      return list[list.length - 1];
+    }
+
+    function drawPair(floor) {
+      const eligible = CARDS.filter(c => floor >= c.minFloor && floor <= c.maxFloor);
+      const c1 = weightedPick(eligible);
+      const rest = eligible.filter(c => c.id !== c1.id);
+      const c2 = weightedPick(rest.length ? rest : eligible);
+      return [c1, c2].sort(() => Math.random() - 0.5);
+    }
+
+    function calcCombatDamage(enemyHp, enemyAtk, atk, def, build) {
+      const effAtk = Math.max(1, atk + (build === "counter" ? def : 0));
+      const turns = Math.ceil(enemyHp / effAtk);
+      const perTurn = Math.max(1, enemyAtk - def);
+      return turns * perTurn;
+    }
+
+    function calcRank(cleared, floor, score) {
+      if (cleared) {
+        if (score >= 650) return "S";
+        if (score >= 450) return "A";
+        return "B";
+      }
+      return floor >= 10 ? "C" : "D";
+    }
+
+    function newRun() {
+      state = {
+        phase: "playing",
+        floor: 1,
+        maxFloor: 15,
+        hp: 20,
+        maxHp: 20,
+        atk: 3,
+        def: 0,
+        kills: 0,
+        score: 0,
+        rerollsLeft: 1,
+        rerollsUsed: 0,
+        build: selectedBuild,
+        message: `探索開始（ビルド：${buildLabel(selectedBuild)}）。左右のカードから1枚選ぼう。`,
+        choices: drawPair(1),
+        history: []
+      };
+      render();
+    }
+
+    function reroll() {
+      if (!state || state.phase !== "playing" || BOSSES[state.floor] || state.rerollsLeft <= 0) return;
+      state.rerollsLeft -= 1;
+      state.rerollsUsed += 1;
+      state.choices = drawPair(state.floor);
+      state.message = "リロール発動！ 新しい2択を引き直した。";
+      state.history.unshift(`F${state.floor}: リロール発動`);
+      render();
+    }
+
+    function resolveCombat(enemy, label) {
+      const dmg = calcCombatDamage(enemy.enemyHp, enemy.enemyAtk, state.atk, state.def, state.build);
+      state.hp -= dmg;
+      let msg = `${label} ${enemy.name}に被ダメ-${dmg}`;
+      if (state.hp > 0) {
+        state.kills += 1;
+        state.atk += 1;
+        state.score += enemy.score;
+        msg += ` / 撃破! +${enemy.score}pt, ATK+1`;
+        if (state.build === "vampire") {
+          state.hp = Math.min(state.maxHp, state.hp + 3);
+          msg += ", 渇望回復+3";
+        }
+        if (enemy.bonusHp) {
+          state.hp = Math.min(state.maxHp, state.hp + enemy.bonusHp);
+          msg += `, 突破回復+${enemy.bonusHp}`;
+        }
+      } else {
+        state.hp = 0;
+        state.phase = "defeat";
+        msg += " / 敗北";
+      }
+      state.message = msg;
+      state.history.unshift(msg);
+    }
+
+    function pickCard(idx) {
+      const card = state.choices[idx];
+      if (!card) return;
+      if (card.atk) state.atk += card.atk;
+      if (card.def) state.def += card.def;
+      if (card.hp) {
+        state.hp = card.hp > 0 ? Math.min(state.maxHp, state.hp + card.hp) : state.hp + card.hp;
+      }
+      if (card.pool === "combat") {
+        resolveCombat(card, `F${state.floor}`);
+      } else {
+        const msg = `F${state.floor}: ${card.name}を選択（${card.desc}）`;
+        state.message = msg;
+        state.history.unshift(msg);
+        if (state.hp <= 0) {
+          state.hp = 0;
+          state.phase = "defeat";
+        }
+      }
+      if (state.phase === "defeat") {
+        saveHighScore();
+        render(true);
+        return;
+      }
+      advanceFloor();
+    }
+
+    function fightBoss() {
+      const boss = BOSSES[state.floor];
+      resolveCombat(boss, `F${state.floor} [BOSS]`);
+      if (state.phase === "defeat") {
+        saveHighScore();
+        render(true);
+        return;
+      }
+      if (state.floor >= state.maxFloor) {
+        state.phase = "victory";
+        saveHighScore();
+        render();
+        return;
+      }
+      advanceFloor();
+    }
+
+    function advanceFloor() {
+      state.floor += 1;
+      if (BOSSES[state.floor]) {
+        state.message = `固定ボス戦！ ${BOSSES[state.floor].name} が立ちはだかる。`;
+      } else {
+        state.choices = drawPair(state.floor);
+      }
+      render();
+    }
+
+    function saveHighScore() {
+      const prev = Number(localStorage.getItem(STORAGE_KEY) || "0");
+      if (state.score > prev) localStorage.setItem(STORAGE_KEY, String(state.score));
+    }
+
+    function renderTopBar() {
+      const pct = Math.min(100, Math.round((state.floor / state.maxFloor) * 100));
+      const midPos = (8 / state.maxFloor) * 100;
+      return `
+        <div class="box">
+          <div class="top-row">
+            <div class="top-left">
+              <div class="floor-pill">${state.floor} / ${state.maxFloor} F</div>
+              <div class="kills-pill">💀 ${state.kills}</div>
+            </div>
+            <div class="score-box">
+              <div class="score-label">SCORE</div>
+              <div class="score-val">${state.score}<span>pt</span></div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%"></div>
+              <div class="marker mid" style="left:${midPos}%">
+                <span class="marker-label">8F</span>
+                <span class="marker-dot"></span>
+              </div>
+              <div class="marker last" style="left:100%">
+                <span class="marker-label">15F</span>
+                <span class="marker-dot"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBottomBar() {
+      const hpPct = Math.max(0, Math.min(100, Math.round((state.hp / state.maxHp) * 100)));
+      return `
+        <div class="box">
+          <div class="hp-row">
+            <span>💗 HP</span>
+            <span>${state.hp} / ${state.maxHp}</span>
+          </div>
+          <div class="hp-track">
+            <div class="hp-fill" style="width:${hpPct}%"></div>
+          </div>
+          <div class="bottom-stats">
+            <div class="stat-tile atk"><span class="k">⚔️ ATK</span><span class="v">${state.atk}</span></div>
+            <div class="stat-tile def"><span class="k">🛡️ DEF</span><span class="v">${state.def}</span></div>
+            <div class="stat-tile build"><span class="k">ビルド</span><span class="v">${buildLabel(state.build)}</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render(damageFlash = false) {
+      const app = document.getElementById("app");
+      app.classList.remove("flash");
+      if (damageFlash) {
+        void app.offsetWidth;
+        app.classList.add("flash");
+      }
+      const hi = Number(localStorage.getItem(STORAGE_KEY) || "0");
+
+      if (!state) {
+        app.innerHTML = `
+          <div class="box hero">
+            <h1>30秒ダンジョン（仮）</h1>
+            <p class="sub">15F踏破を目指す短時間ローグライト（8F中ボス・15Fラスボス） ／ ハイスコア: ${hi}pt</p>
+            <div class="builds">
+              <button class="build-btn ${selectedBuild === "counter" ? "active" : ""}" onclick="selectedBuild='counter';render()">
+                <strong>🛡️ 鉄壁の反撃（DEF反撃）</strong>
+                <span>実効ATK = ATK + DEF。盾を盛るほど戦闘が短くなり安定する。</span>
+              </button>
+              <button class="build-btn ${selectedBuild === "vampire" ? "active" : ""}" onclick="selectedBuild='vampire';render()">
+                <strong>🩸 戦士の渇望（撃破回復）</strong>
+                <span>敵を倒すたびに HP +3 回復。攻め続けるほど粘れる。</span>
+              </button>
+            </div>
+            <button class="primary-btn" onclick="newRun()">探索開始</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.phase === "victory" || state.phase === "defeat") {
+        const cleared = state.phase === "victory";
+        const rank = calcRank(cleared, state.floor, state.score);
+        app.innerHTML = `
+          ${renderTopBar()}
+          <div class="box hero">
+            <h1>${cleared ? "🎉 踏破達成！" : "💀 力尽きた…"}</h1>
+            <p class="sub">ランク: <strong>${rank}</strong> ／ ビルド: ${buildLabel(state.build)} ／ リロール使用: ${state.rerollsUsed}回 ／ ハイスコア: ${hi}pt</p>
+            <div class="reroll-wrap">
+              <button class="primary-btn" onclick="newRun()">もう一度挑戦</button>
+              <button class="ghost-btn" onclick="state=null;render()">ビルド変更</button>
+            </div>
+            <div class="log">${state.history.map(h => `<div>${h}</div>`).join("")}</div>
+          </div>
+          ${renderBottomBar()}
+        `;
+        return;
+      }
+
+      const boss = BOSSES[state.floor];
+      let mainHtml = "";
+      if (boss) {
+        const dmg = calcCombatDamage(boss.enemyHp, boss.enemyAtk, state.atk, state.def, state.build);
+        const afterHp = Math.max(0, state.hp - dmg);
+        mainHtml = `
+          <button class="card" style="width:100%;" onclick="fightBoss()">
+            <div class="card-top">
+              <span class="badge combat">固定ボス戦</span>
+              <span class="card-icon">${boss.icon}</span>
+            </div>
+            <div>
+              <div class="card-title">${boss.name}</div>
+              <div class="card-desc">HP ${boss.enemyHp} / ATK ${boss.enemyAtk}（撃破で +${boss.score}pt & ATK+1${boss.bonusHp ? ` & HP+${boss.bonusHp}` : ""}）</div>
+            </div>
+            <div class="card-foot">
+              <span class="preview ${state.hp - dmg > 0 ? "ok" : "bad"}">予想被ダメ: -${dmg}（残HP目安: ${afterHp}）</span>
+              <span class="pick-cta">ボスに挑む →</span>
+            </div>
+          </button>
+        `;
+      } else {
+        const cardsHtml = state.choices.map((c, i) => {
+          let preview = "";
+          let cls = "ok";
+          if (c.pool === "combat") {
+            const dmg = calcCombatDamage(c.enemyHp, c.enemyAtk, state.atk, state.def, state.build);
+            const after = state.hp - dmg + (state.build === "vampire" && state.hp - dmg > 0 ? 3 : 0);
+            preview = `予想被ダメ -${dmg}（撃破後HP: ${Math.max(0, Math.min(state.maxHp, after))}）`;
+            cls = state.hp - dmg > 0 ? "ok" : "bad";
+          } else if (c.hp && c.hp < 0) {
+            preview = `予想HP: ${Math.max(0, state.hp + c.hp)}`;
+            cls = state.hp + c.hp > 0 ? "ok" : "bad";
+          }
+          return `
+            <button class="card" onclick="pickCard(${i})">
+              <div class="card-top">
+                <span class="badge ${c.pool}">${POOL_LABELS[c.pool] || c.pool}</span>
+                <span class="card-icon">${c.icon}</span>
+              </div>
+              <div>
+                <div class="card-title">${c.name}</div>
+                <div class="card-desc">${c.desc}</div>
+              </div>
+              <div class="card-foot">
+                <span class="preview ${cls}">${preview}</span>
+                <span class="pick-cta">このカードを選ぶ →</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        mainHtml = `
+          <div class="choices">${cardsHtml}</div>
+          <div class="reroll-wrap">
+            <button class="reroll-btn" onclick="reroll()" ${state.rerollsLeft <= 0 ? "disabled" : ""}>
+              🎲 リロール（残り${state.rerollsLeft}）
+            </button>
+            <button class="ghost-btn" onclick="state=null;render()">タイトルへ</button>
+          </div>
+        `;
+      }
+
+      app.innerHTML = `
+        ${renderTopBar()}
+        <div class="box message-box">${state.message}</div>
+        ${mainHtml}
+        ${renderBottomBar()}
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
